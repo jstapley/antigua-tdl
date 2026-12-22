@@ -106,7 +106,7 @@ export default function HomePage() {
 
       {/* ─── FOOTER ────────────────────────────────────────────── */}
       <footer style={{ background: "#1A1A1A", color: "#6B7280", padding: "24px 32px", fontSize: 12, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-        <span>© {new Date().getFullYear()} Antigua &amp; Barbuda TDL Portal — Pilot Programme</span>
+        <span>© 2026 Antigua &amp; Barbuda TDL Portal — Pilot Programme</span>
         <span>Not a government instrument. For demonstration purposes only.</span>
       </footer>
 
