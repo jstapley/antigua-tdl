@@ -14,11 +14,13 @@ interface FormData {
   fullName: string;
   email: string;
   phone: string;
+  rentalCompany: string;
   nationality: string;
   idType: "passport" | "license";
   idNumber: string;
   idExpiry: string;
   startDate: string;
+  vehicleCategory: string;
   consent: boolean;
 }
 
@@ -34,11 +36,13 @@ export default function ApplyPage() {
     fullName: "",
     email: "",
     phone: "",
+    rentalCompany: "",
     nationality: "",
     idType: "passport",
     idNumber: "",
     idExpiry: "",
     startDate: today,
+    vehicleCategory: "",
     consent: false,
   });
 
@@ -116,6 +120,10 @@ export default function ApplyPage() {
                 <input style={inputStyle} type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+1 (268) 000-0000" />
               </div>
               <div>
+                <label style={labelStyle}>Rental Company (if applicable)</label>
+                <input style={inputStyle} type="text" value={form.rentalCompany} onChange={(e) => set("rentalCompany", e.target.value)} placeholder="e.g. Avis, Budget, Dollar" />
+              </div>
+              <div>
                 <label style={labelStyle}>Nationality *</label>
                 <select style={{ ...inputStyle, cursor: "pointer", appearance: "none" }} value={form.nationality} onChange={(e) => set("nationality", e.target.value)} required>
                   <option value="">Select nationality...</option>
@@ -146,6 +154,16 @@ export default function ApplyPage() {
             <p style={{ fontSize: 14, color: "var(--muted)", marginBottom: 28 }}>Provide your passport or home country licence details and your intended start date.</p>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+
+              <div>
+                <label style={labelStyle}>Vehicle Category *</label>
+                <select style={{ ...inputStyle, cursor: "pointer", appearance: "none" }} value={form.vehicleCategory} onChange={(e) => set("vehicleCategory", e.target.value)} required>
+                  <option value="">Select vehicle category...</option>
+                  {["Private Car", "Motorcycle", "Light Commercial Vehicle", "Other"].map((v) => (
+                    <option key={v} value={v}>{v}</option>
+                  ))}
+                </select>
+              </div>
 
               <div>
                 <label style={labelStyle}>ID Type *</label>
@@ -185,7 +203,7 @@ export default function ApplyPage() {
               <button
                 className="btn-primary"
                 onClick={() => {
-                  if (!form.idNumber || !form.idExpiry || !form.startDate) { setError("Please complete all required fields."); return; }
+                  if (!form.vehicleCategory || !form.idNumber || !form.idExpiry || !form.startDate) { setError("Please complete all required fields."); return; }
                   setError(""); setStep(3);
                 }}
               >
@@ -203,11 +221,14 @@ export default function ApplyPage() {
               <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 24 }}>Review Your Application</h2>
 
               <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <tbody>
                 {[
                   ["Full Name", form.fullName],
                   ["Email", form.email],
                   ["Phone", form.phone || "—"],
+                  ["Rental Company", form.rentalCompany || "—"],
                   ["Nationality", form.nationality],
+                  ["Vehicle Category", form.vehicleCategory],
                   [form.idType === "passport" ? "Passport No." : "Licence No.", form.idNumber],
                   ["ID Expiry", form.idExpiry],
                   ["Licence Start", form.startDate],
@@ -218,6 +239,7 @@ export default function ApplyPage() {
                     <td style={{ padding: "10px 0", fontSize: 15, fontWeight: 500 }}>{v}</td>
                   </tr>
                 ))}
+                </tbody>
               </table>
             </div>
 
@@ -239,7 +261,7 @@ export default function ApplyPage() {
                   style={{ marginTop: 3, flexShrink: 0, accentColor: "#006B3C" }}
                 />
                 <span style={{ fontSize: 13, lineHeight: "160%", color: "var(--muted)" }}>
-                  I confirm that the information provided is accurate and I consent to Stapley Inc. / TDL Portal collecting and processing my personal data to issue this licence.
+                  I confirm that the information provided is accurate and I consent to the TDL Portal collecting and processing my personal data to issue this licence.
                   I understand this is a pilot programme and not an official government instrument.
                 </span>
               </label>

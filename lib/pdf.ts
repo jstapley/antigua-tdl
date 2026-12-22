@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import { PDFDocument, rgb, StandardFonts, degrees } from "pdf-lib";
 import QRCode from "qrcode";
 
 export async function generateLicensePdf({
@@ -10,6 +10,9 @@ export async function generateLicensePdf({
   issueDate,
   expiryDate,
   startDate,
+  rentalCompany,
+  vehicleCategory,
+  amountUsd = 30,
 }: {
   ref: string;
   name: string;
@@ -19,126 +22,261 @@ export async function generateLicensePdf({
   issueDate: string;
   expiryDate: string;
   startDate: string;
+  rentalCompany?: string;
+  vehicleCategory?: string;
+  amountUsd?: number;
 }): Promise<Buffer> {
   const doc = await PDFDocument.create();
   const page = doc.addPage([595, 842]); // A4
 
-  const helveticaBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const helvetica = await doc.embedFont(StandardFonts.Helvetica);
+  const bold    = await doc.embedFont(StandardFonts.HelveticaBold);
+  const regular = await doc.embedFont(StandardFonts.Helvetica);
 
-  const green = rgb(0, 0.42, 0.235);   // #006B3C
-  const red   = rgb(0.808, 0.067, 0.149); // #CE1126
-  const dark  = rgb(0.1, 0.1, 0.1);
-  const mid   = rgb(0.42, 0.44, 0.50);
-  const white = rgb(1, 1, 1);
-  const lightGray = rgb(0.96, 0.97, 0.98);
+  const navy       = rgb(0.08, 0.17, 0.44);   // #152C71
+  const red        = rgb(0.78, 0.063, 0.18);   // #C81030
+  const gold       = rgb(0.96, 0.65, 0.14);    // #F5A624
+  const white      = rgb(1, 1, 1);
+  const dark       = rgb(0.08, 0.08, 0.10);
+  const borderBlue = rgb(0.63, 0.76, 0.90);
+  const fillBlue   = rgb(0.90, 0.95, 0.99);
+  const midGray    = rgb(0.55, 0.57, 0.62);
+  const lineGray   = rgb(0.88, 0.90, 0.94);
 
-  const { width, height } = page.getSize();
-  const margin = 48;
+  const W = 595;
+  const H = 842;
 
-  // ── Header banner ────────────────────────────────────────────
-  page.drawRectangle({ x: 0, y: height - 110, width, height: 110, color: green });
+  // ── OUTER DOUBLE BORDER ──────────────────────────────────────────
+  page.drawRectangle({
+    x: 12, y: 12, width: W - 24, height: H - 24,
+    color: white, borderColor: navy, borderWidth: 2.5,
+  });
+  page.drawRectangle({
+    x: 20, y: 20, width: W - 40, height: H - 40,
+    borderColor: borderBlue, borderWidth: 0.6,
+  });
 
+  // Corner ornaments
+  const cornSz = 7;
+  ([
+    [20, H - 20 - cornSz],
+    [W - 20 - cornSz, H - 20 - cornSz],
+    [20, 20],
+    [W - 20 - cornSz, 20],
+  ] as [number, number][]).forEach(([cx, cy]) => {
+    page.drawRectangle({ x: cx, y: cy, width: cornSz, height: cornSz, color: navy });
+  });
+
+  // ── SUBTLE DIAGONAL WATERMARK ────────────────────────────────────
   page.drawText("ANTIGUA & BARBUDA", {
-    x: margin, y: height - 46,
-    font: helveticaBold, size: 22, color: white,
-  });
-  page.drawText("TEMPORARY DRIVER'S LICENCE", {
-    x: margin, y: height - 68,
-    font: helveticaBold, size: 14, color: rgb(1, 1, 1),
-    opacity: 0.85,
-  });
-  page.drawText("PILOT PROGRAMME", {
-    x: margin, y: height - 88,
-    font: helvetica, size: 10, color: rgb(1, 1, 1),
-    opacity: 0.6,
+    x: 55, y: 220,
+    font: bold, size: 72,
+    color: navy, opacity: 0.025,
+    rotate: degrees(35),
   });
 
-  // Ref badge top-right
-  page.drawText(`REF: ${ref}`, {
-    x: width - margin - 160, y: height - 60,
-    font: helveticaBold, size: 12, color: white,
+  // ── CREST (stylised circular emblem) ────────────────────────────
+  const crestCX = W / 2;
+  const crestCY = 782;
+  const crestR  = 38;
+
+  page.drawCircle({ x: crestCX, y: crestCY, size: crestR + 4, color: gold });
+  page.drawCircle({ x: crestCX, y: crestCY, size: crestR,     color: navy });
+  page.drawCircle({ x: crestCX, y: crestCY, size: crestR - 6, color: rgb(0.92, 0.95, 1) });
+
+  const cl1 = "ANTIGUA";
+  const cl2 = "& BARBUDA";
+  page.drawText(cl1, { x: crestCX - bold.widthOfTextAtSize(cl1, 8) / 2, y: crestCY + 3,  font: bold, size: 8, color: navy });
+  page.drawText(cl2, { x: crestCX - bold.widthOfTextAtSize(cl2, 7) / 2, y: crestCY - 9,  font: bold, size: 7, color: navy });
+
+  // ── GOVERNMENT HEADER TEXT ───────────────────────────────────────
+  const govText = "GOVERNMENT OF ANTIGUA AND BARBUDA";
+  const govSize = 13;
+  page.drawText(govText, {
+    x: (W - bold.widthOfTextAtSize(govText, govSize)) / 2, y: 724,
+    font: bold, size: govSize, color: navy,
   });
 
-  // ── Status bar ───────────────────────────────────────────────
-  page.drawRectangle({ x: 0, y: height - 136, width, height: 26, color: red });
-  page.drawText("VALID — PLEASE CARRY THIS LICENCE WHILE DRIVING", {
-    x: margin, y: height - 128,
-    font: helveticaBold, size: 10, color: white,
+  // ── DECORATIVE LINES WITH GOLD STAR ─────────────────────────────
+  const dLineY = 703;
+  page.drawLine({ start: { x: 42, y: dLineY },  end: { x: 277, y: dLineY }, thickness: 1.75, color: red });
+  page.drawLine({ start: { x: 318, y: dLineY }, end: { x: 553, y: dLineY }, thickness: 1.75, color: red });
+  page.drawCircle({ x: W / 2, y: dLineY, size: 9, color: gold });
+  page.drawCircle({ x: W / 2, y: dLineY, size: 5, color: rgb(0.95, 0.75, 0.05) });
+
+  // ── TITLE BANNER ─────────────────────────────────────────────────
+  page.drawRectangle({ x: 32, y: 655, width: W - 64, height: 38, color: navy });
+  const titleText = "Temporary Visitor Driving Licence";
+  page.drawText(titleText, {
+    x: (W - bold.widthOfTextAtSize(titleText, 15.5)) / 2, y: 668,
+    font: bold, size: 15.5, color: white,
   });
 
-  // ── QR code ──────────────────────────────────────────────────
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://antigua-tdl.vercel.app";
-  const qrDataUrl = await QRCode.toDataURL(`${baseUrl}/verify/${ref}`, {
-    width: 150, margin: 1,
-  });
-  const qrImageBytes = Buffer.from(qrDataUrl.split(",")[1], "base64");
-  const qrImage = await doc.embedPng(qrImageBytes);
-  page.drawImage(qrImage, { x: width - margin - 130, y: height - 310, width: 130, height: 130 });
-  page.drawText("Scan to verify", {
-    x: width - margin - 112, y: height - 326,
-    font: helvetica, size: 9, color: mid,
-  });
+  // ── FIELD DRAWING UTILITY ────────────────────────────────────────
+  const colLeft  = 38;
+  const colRight = W - 38;
+  const boxX     = 192;
+  const boxW     = colRight - boxX;
+  const boxH     = 22;
 
-  // ── Licence details ──────────────────────────────────────────
-  const col1 = margin;
-  let y = height - 180;
-  const lineH = 36;
+  let curY = 631; // top of first row (pdf-lib coords: higher = higher on page)
 
-  const field = (label: string, value: string, yPos: number) => {
-    page.drawText(label.toUpperCase(), {
-      x: col1, y: yPos + 14,
-      font: helvetica, size: 9, color: mid,
+  const drawRow = (
+    labelLines: string[],
+    value: string,
+    rH: number,
+    opts?: {
+      highlighted?: boolean;
+      valueColor?: ReturnType<typeof rgb>;
+      valueBold?: boolean;
+      valueFontSize?: number;
+    }
+  ) => {
+    const topPad    = (rH - boxH) / 2;
+    const boxBottom = curY - topPad - boxH;
+    const boxCenter = boxBottom + boxH / 2;
+
+    // Label lines centred with box
+    const totalLabelH  = (labelLines.length - 1) * 13;
+    const labelStartY  = boxCenter + totalLabelH / 2 + 5;
+    labelLines.forEach((line, i) => {
+      page.drawText(line, {
+        x: colLeft, y: labelStartY - i * 13,
+        font: bold, size: 10, color: dark,
+      });
     });
-    page.drawText(value, {
-      x: col1, y: yPos,
-      font: helveticaBold, size: 14, color: dark,
+
+    // Box fill + border
+    if (opts?.highlighted) {
+      page.drawRectangle({ x: boxX, y: boxBottom, width: boxW, height: boxH, color: fillBlue, borderColor: navy,       borderWidth: 1.75 });
+    } else {
+      page.drawRectangle({ x: boxX, y: boxBottom, width: boxW, height: boxH, color: white,   borderColor: borderBlue, borderWidth: 1    });
+    }
+
+    // Value text
+    if (value) {
+      page.drawText(value, {
+        x: boxX + 10, y: boxBottom + 6,
+        font: opts?.valueBold ? bold : regular,
+        size: opts?.valueFontSize ?? 11,
+        color: opts?.valueColor ?? dark,
+      });
+    }
+
+    // Row divider
+    page.drawLine({
+      start: { x: colLeft, y: curY - rH },
+      end:   { x: colRight, y: curY - rH },
+      thickness: 0.4, color: lineGray,
     });
+
+    curY -= rH;
   };
 
-  field("Full Name", name, y); y -= lineH;
-  field("Nationality", nationality, y); y -= lineH;
-  field(`${idType === "passport" ? "Passport" : "Home Licence"} Number`, idNumber, y); y -= lineH;
+  // ── QR CODE ───────────────────────────────────────────────────────
+  const baseUrl   = process.env.NEXT_PUBLIC_BASE_URL || "https://antigua-tdl.vercel.app";
+  const qrDataUrl = await QRCode.toDataURL(`${baseUrl}/verify/${ref}`, { width: 160, margin: 1 });
+  const qrBytes   = Buffer.from(qrDataUrl.split(",")[1], "base64");
+  const qrImage   = await doc.embedPng(qrBytes);
 
-  // Dates row
-  const col2 = width / 2 - 20;
-  field("Valid From", startDate, y);
-  field("Valid Until", expiryDate, col2 + (y - (height - 180 - lineH * 3)));
-  // simpler: draw both dates side by side at y
-  page.drawText("VALID FROM", { x: col1, y: y + 14, font: helvetica, size: 9, color: mid });
-  page.drawText(startDate,    { x: col1, y: y,      font: helveticaBold, size: 14, color: dark });
-  page.drawText("VALID UNTIL", { x: col1 + 180, y: y + 14, font: helvetica, size: 9, color: mid });
-  page.drawText(expiryDate,    { x: col1 + 180, y: y,      font: helveticaBold, size: 14, color: green });
-  y -= lineH;
+  // EC$ conversion: 1 USD ≈ 2.70 XCD
+  const ecAmount = (amountUsd * 2.70).toFixed(2);
 
-  field("Issue Date", issueDate, y); y -= lineH;
+  // ── DRAW FORM FIELDS ──────────────────────────────────────────────
+  drawRow(["Licence holder –"],                              name,                40);
+  drawRow(["Permit number –"],                               ref,                 40);
+  drawRow(["Name of Rental", "company (if applicable) –"],  rentalCompany || "", 50);
+  drawRow(["Country of original", "licence –"],             nationality,         50);
+  drawRow(["Vehicle category –"],                            vehicleCategory || "", 40);
 
-  // ── Divider ──────────────────────────────────────────────────
-  page.drawLine({ start: { x: margin, y: y + 10 }, end: { x: width - margin, y: y + 10 }, thickness: 1, color: rgb(0.9, 0.9, 0.9) });
-  y -= 20;
+  // ── VERIFICATION QR ROW (manual) ─────────────────────────────────
+  const qrRH          = 115;
+  const qrSize        = 72;
+  const qrSidePad     = 10;
+  const qrTopPad      = 10;
+  const qrBottomPad   = 22;
+  const qrBoxH2       = qrTopPad + qrSize + qrBottomPad; // 104
+  const qrBoxW2       = qrSidePad + qrSize + qrSidePad;  //  92
+  const qrRowTopPad   = Math.floor((qrRH - qrBoxH2) / 2); //   5
+  const qrBoxLeft     = colRight - qrBoxW2;
+  const qrBoxBottom   = curY - qrRowTopPad - qrBoxH2;
+  const qrBoxCenter   = qrBoxBottom + qrBoxH2 / 2;
 
-  // ── Conditions box ───────────────────────────────────────────
-  page.drawRectangle({ x: margin, y: y - 110, width: width - margin * 2, height: 120, color: lightGray, borderColor: rgb(0.88, 0.89, 0.9), borderWidth: 1 });
-
-  page.drawText("CONDITIONS", { x: margin + 16, y: y - 10, font: helveticaBold, size: 10, color: green });
-  const conditions = [
-    "1. This licence is valid for 90 days from the start date shown above.",
-    "2. The holder must carry this licence at all times while driving in Antigua & Barbuda.",
-    "3. This licence is issued under a pilot programme and may be subject to verification.",
-    "4. The licence is non-transferable and non-refundable.",
-    "5. Any misrepresentation of information is an offence under applicable law.",
-  ];
-  conditions.forEach((c, i) => {
-    page.drawText(c, { x: margin + 16, y: y - 28 - i * 16, font: helvetica, size: 9, color: dark });
+  // Label
+  page.drawText("Verification QR –", {
+    x: colLeft, y: qrBoxCenter + 5,
+    font: bold, size: 10, color: dark,
   });
 
-  y -= 130;
+  // QR bordered box
+  page.drawRectangle({
+    x: qrBoxLeft, y: qrBoxBottom,
+    width: qrBoxW2, height: qrBoxH2,
+    color: white, borderColor: borderBlue, borderWidth: 1,
+  });
 
-  // ── Footer ───────────────────────────────────────────────────
-  page.drawRectangle({ x: 0, y: 0, width, height: 48, color: green });
-  page.drawText("Verify this licence online:", { x: margin, y: 28, font: helvetica, size: 9, color: rgb(1,1,1), opacity: 0.7 });
-  page.drawText(`${baseUrl}/verify/${ref}`, { x: margin, y: 14, font: helveticaBold, size: 10, color: white });
-  page.drawText("Pilot Programme — Not a Government Instrument", { x: width - margin - 280, y: 18, font: helvetica, size: 8, color: rgb(1,1,1), opacity: 0.5 });
+  // QR image
+  page.drawImage(qrImage, {
+    x: qrBoxLeft + qrSidePad,
+    y: qrBoxBottom + qrBottomPad,
+    width: qrSize, height: qrSize,
+  });
+
+  // "Scan to verify" caption
+  const scanText = "Scan to verify";
+  const scanW    = regular.widthOfTextAtSize(scanText, 7.5);
+  page.drawText(scanText, {
+    x: qrBoxLeft + (qrBoxW2 - scanW) / 2,
+    y: qrBoxBottom + 10,
+    font: regular, size: 7.5, color: midGray,
+  });
+
+  // Row divider
+  page.drawLine({
+    start: { x: colLeft, y: curY - qrRH },
+    end:   { x: colRight, y: curY - qrRH },
+    thickness: 0.4, color: lineGray,
+  });
+  curY -= qrRH;
+
+  // ── REMAINING FIELDS ──────────────────────────────────────────────
+  drawRow(["Valid from –"],        startDate,          40);
+  drawRow(["Valid until –"],       expiryDate,         40);
+  drawRow(["Fee paid –"],          `EC$${ecAmount}`,   40, {
+    highlighted: true, valueColor: navy, valueBold: true, valueFontSize: 12.5,
+  });
+  drawRow(["Issuing authority –"], "",                 40);
+
+  // ── DISCLAIMER BOX ───────────────────────────────────────────────
+  const discTop    = curY - 20;
+  const discH      = 30;
+  const discBottom = discTop - discH;
+
+  page.drawRectangle({
+    x: 32, y: discBottom,
+    width: W - 64, height: discH,
+    color: white, borderColor: red, borderWidth: 1.75,
+  });
+
+  const discText = "Valid only when accompanied by the original overseas driving licence.";
+  page.drawText(discText, {
+    x: (W - bold.widthOfTextAtSize(discText, 9)) / 2,
+    y: discBottom + 10,
+    font: bold, size: 9, color: red,
+  });
+
+  // ── SMALL FOOTER ──────────────────────────────────────────────────
+  const footerY = discBottom - 14;
+  page.drawText(`Verify at: ${baseUrl}/verify/${ref}`, {
+    x: colLeft, y: footerY,
+    font: regular, size: 7, color: midGray,
+  });
+
+  const issuedText = `Issued: ${issueDate}`;
+  page.drawText(issuedText, {
+    x: colRight - regular.widthOfTextAtSize(issuedText, 7),
+    y: footerY,
+    font: regular, size: 7, color: midGray,
+  });
 
   const pdfBytes = await doc.save();
   return Buffer.from(pdfBytes);

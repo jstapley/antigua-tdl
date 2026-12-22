@@ -12,9 +12,9 @@ function generateRef(): string {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { fullName, email, phone, nationality, idType, idNumber, idExpiry, startDate, consent } = body;
+    const { fullName, email, phone, rentalCompany, nationality, idType, idNumber, idExpiry, startDate, vehicleCategory, consent } = body;
 
-    if (!fullName || !email || !nationality || !idNumber || !idExpiry || !startDate || !consent) {
+    if (!fullName || !email || !nationality || !idNumber || !idExpiry || !startDate || !vehicleCategory || !consent) {
       return NextResponse.json({ error: "Missing required fields." }, { status: 400 });
     }
 
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
         },
       ],
       customer_email: email,
-      metadata: { ref, fullName, email, phone, nationality, idType, idNumber, idExpiry, startDate, expiryDate, consent: "true" },
+      metadata: { ref, fullName, email, phone, rentalCompany: rentalCompany || "", nationality, vehicleCategory, idType, idNumber, idExpiry, startDate, expiryDate, consent: "true" },
       success_url: `${baseUrl}/success?ref=${ref}`,
       cancel_url: `${baseUrl}/apply`,
     });
@@ -53,7 +53,9 @@ export async function POST(req: Request) {
       full_name: fullName,
       email,
       phone: phone || null,
+      rental_company: rentalCompany || null,
       nationality,
+      vehicle_category: vehicleCategory,
       id_type: idType,
       id_number: idNumber,
       id_expiry: idExpiry,

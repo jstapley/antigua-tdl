@@ -57,6 +57,8 @@ export async function POST(req: Request) {
       issueDate,
       expiryDate: expiryFormatted,
       startDate: startFormatted,
+      rentalCompany: meta.rentalCompany || undefined,
+      vehicleCategory: meta.vehicleCategory || undefined,
     });
 
     // Upload PDF to Supabase Storage

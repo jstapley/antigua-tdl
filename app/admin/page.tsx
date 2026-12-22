@@ -1,11 +1,10 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import Link from "next/link";
+import RevokeButton from "./RevokeButton";
 
 function fmt(d: string) {
   return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
-
-export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
   const { data: licenses, error } = await supabaseAdmin
@@ -14,11 +13,14 @@ export default async function AdminPage() {
     .order("created_at", { ascending: false })
     .limit(200);
 
+  const issuedCount = licenses?.filter((l) => l.status === "issued").length ?? 0;
   const stats = {
-    issued: licenses?.filter((l) => l.status === "issued").length ?? 0,
+    issued: issuedCount,
     pending: licenses?.filter((l) => l.status === "pending").length ?? 0,
     revoked: licenses?.filter((l) => l.status === "revoked").length ?? 0,
-    revenue: (licenses?.filter((l) => l.status === "issued").length ?? 0) * 30,
+    grossRevenue: issuedCount * 30,
+    processingFees: issuedCount * 5,
+    netRevenue: issuedCount * 25,
   };
 
   return (
@@ -32,19 +34,37 @@ export default async function AdminPage() {
 
       <div style={{ maxWidth: 1100, margin: "40px auto", padding: "0 24px" }}>
 
-        {/* Stats */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16, marginBottom: 32 }}>
+        {/* Volume stats */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16, marginBottom: 16 }}>
           {[
             { label: "Issued", value: stats.issued, color: "#065F46", bg: "#D1FAE5" },
             { label: "Pending", value: stats.pending, color: "#92400E", bg: "#FEF3C7" },
             { label: "Revoked", value: stats.revoked, color: "#374151", bg: "#F3F4F6" },
-            { label: "Revenue", value: `US$${stats.revenue}`, color: "#006B3C", bg: "#F0FDF4" },
           ].map((s) => (
             <div key={s.label} style={{ background: s.bg, borderRadius: 12, padding: "20px 24px" }}>
               <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: "1px", textTransform: "uppercase", color: s.color, opacity: 0.7, marginBottom: 6 }}>{s.label}</p>
               <p style={{ fontSize: 32, fontWeight: 800, color: s.color }}>{s.value}</p>
             </div>
           ))}
+        </div>
+
+        {/* Revenue breakdown */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 32 }}>
+          <div style={{ background: "#F0FDF4", border: "1px solid #D1FAE5", borderRadius: 12, padding: "20px 24px" }}>
+            <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: "1px", textTransform: "uppercase", color: "#006B3C", opacity: 0.7, marginBottom: 6 }}>Gross Revenue</p>
+            <p style={{ fontSize: 32, fontWeight: 800, color: "#006B3C" }}>US${stats.grossRevenue}</p>
+            <p style={{ fontSize: 11, color: "#006B3C", opacity: 0.6, marginTop: 4 }}>{stats.issued} × US$30</p>
+          </div>
+          <div style={{ background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: 12, padding: "20px 24px" }}>
+            <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: "1px", textTransform: "uppercase", color: "#92400E", opacity: 0.7, marginBottom: 6 }}>Processing Fee</p>
+            <p style={{ fontSize: 32, fontWeight: 800, color: "#92400E" }}>US${stats.processingFees}</p>
+            <p style={{ fontSize: 11, color: "#92400E", opacity: 0.6, marginTop: 4 }}>{stats.issued} × US$5</p>
+          </div>
+          <div style={{ background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 12, padding: "20px 24px" }}>
+            <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: "1px", textTransform: "uppercase", color: "#1E40AF", opacity: 0.7, marginBottom: 6 }}>Net to Government</p>
+            <p style={{ fontSize: 32, fontWeight: 800, color: "#1E40AF" }}>US${stats.netRevenue}</p>
+            <p style={{ fontSize: 11, color: "#1E40AF", opacity: 0.6, marginTop: 4 }}>{stats.issued} × US$25</p>
+          </div>
         </div>
 
         {/* Table */}
@@ -97,7 +117,7 @@ export default async function AdminPage() {
                               Verify
                             </Link>
                             {l.status === "issued" && (
-                              <RevokeButton ref={l.ref} />
+                              <RevokeButton licenceRef={l.ref} />
                             )}
                           </div>
                         </td>
@@ -114,18 +134,3 @@ export default async function AdminPage() {
   );
 }
 
-function RevokeButton({ ref }: { ref: string }) {
-  return (
-    <form action={`/api/admin/revoke/${ref}`} method="POST">
-      <button
-        type="submit"
-        style={{ fontSize: 11, padding: "4px 10px", borderRadius: 4, background: "#FEE2E2", color: "#991B1B", border: "none", cursor: "pointer", fontWeight: 600 }}
-        onClick={(e) => {
-          if (!confirm(`Revoke licence ${ref}? This cannot be undone.`)) e.preventDefault();
-        }}
-      >
-        Revoke
-      </button>
-    </form>
-  );
-}
