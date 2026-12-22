@@ -1,6 +1,8 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import Link from "next/link";
 
+export const instant = false;
+
 interface License {
   ref: string;
   status: string;

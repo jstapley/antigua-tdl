@@ -2,6 +2,8 @@ import { supabaseAdmin } from "@/lib/supabase";
 import Link from "next/link";
 import RevokeButton from "./RevokeButton";
 
+export const instant = false;
+
 function fmt(d: string) {
   return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
